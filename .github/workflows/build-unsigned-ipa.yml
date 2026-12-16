@@ -1,4 +1,4 @@
-name: Compilar IPA sin firma
+﻿name: Compilar IPA sin firma
 
 on:
   workflow_dispatch:
@@ -8,12 +8,12 @@ on:
 jobs:
   engine-tests:
     name: Pruebas del motor
-    runs-on: macos-14
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generar fixtures con el oráculo de Python
+      - name: Generar fixtures con el oraculo de Python
         run: python3 Tools/gen_fixtures.py
 
       - name: Compilar y ejecutar las pruebas del motor
@@ -25,19 +25,16 @@ jobs:
 
   build-ipa:
     name: Compilar app y empaquetar IPA
-    runs-on: macos-14
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - name: Seleccionar Xcode
         run: |
-          ls /Applications | grep -i xcode || true
-          if [ -d /Applications/Xcode_15.4.app ]; then
-            sudo xcode-select -s /Applications/Xcode_15.4.app
-          elif [ -d /Applications/Xcode_15.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_15.2.app
-          fi
+          XCODE=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then XCODE=/Applications/Xcode.app; fi
+          sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
       - name: Compilar sin firma
@@ -47,7 +44,7 @@ jobs:
             -project JVZX.xcodeproj \
             -scheme JVZX \
             -configuration Release \
-            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -60,22 +57,25 @@ jobs:
       - name: Empaquetar la IPA
         run: |
           set -euo pipefail
-          APP="build/Build/Products/Release-iphoneos/JVZX.app"
-          if [ ! -d "$APP" ]; then
-            echo "No se encontró la app compilada en $APP"
+          APP="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          if [ -z "$APP" ]; then
+            echo "No se encontro la app compilada"
             find build -maxdepth 4 -name "*.app" || true
             exit 1
           fi
-          test -f "$APP/JVZX"
+          echo "empaquetando $APP"
           rm -rf Payload "JVZ X unsigned.ipa"
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry "JVZ X unsigned.ipa" Payload
-          unzip -l "JVZ X unsigned.ipa" | head -20
+          unzip -l "JVZ X unsigned.ipa" | tail -n 5
+          shasum -a 256 "JVZ X unsigned.ipa" | tee "JVZ X unsigned.ipa.sha256"
 
       - name: Subir la IPA
         uses: actions/upload-artifact@v4
         with:
           name: JVZ-X-unsigned-ipa
-          path: JVZ X unsigned.ipa
+          path: |
+            JVZ X unsigned.ipa
+            JVZ X unsigned.ipa.sha256
           if-no-files-found: error
