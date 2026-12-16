@@ -233,6 +233,17 @@ def main():
         handle.write(twin)
     print("%-14s %8d bytes" % ("multinode", len(twin)))
 
+    # SerializedFile real de Unity 2022.3 (v22, little-endian) envuelto en un
+    # contenedor UnityFS: valida el contenedor con metadata autentica.
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    real = os.path.join(repo, "Tests", "Fixtures", "real", "sharedassets0.assets")
+    if os.path.exists(real):
+        payload = open(real, "rb").read()
+        blob = write_unityfs([("CAB-real-v22", payload)], 2)
+        with open(os.path.join(OUT, "real_v22.bundle"), "wb") as handle:
+            handle.write(blob)
+        print("%-14s %8d bytes (serialized real %d)" % ("real_v22.bundle", len(blob), len(payload)))
+
     # Streams LZMA de referencia para validar el descompresor Swift.
     samples = {
         "empty": b"",

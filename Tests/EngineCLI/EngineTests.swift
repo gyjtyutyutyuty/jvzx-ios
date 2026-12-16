@@ -395,6 +395,20 @@ struct EngineTests {
             check(managers.objects.count == 6, "globalgamemanagers: 6 objetos (leídos \(managers.objects.count))")
             check(managers.totalObjectBytes == 1_297,
                   "globalgamemanagers: 1297 B de objetos (leídos \(managers.totalObjectBytes))")
+
+            // El mismo SerializedFile real dentro de un contenedor UnityFS.
+            let wrappedURL = fixturesDirectory.appendingPathComponent("real_v22.bundle")
+            if FileManager.default.fileExists(atPath: wrappedURL.path) {
+                let wrapped = try AssetDocument.load(url: wrappedURL, progress: { _ in })
+                check(wrapped.bundle.signature == "UnityFS" && wrapped.bundle.version == 7,
+                      "real_v22.bundle: contenedor UnityFS v7")
+                check(wrapped.files.first?.version == 22 && wrapped.files.first?.littleEndian == true,
+                      "real_v22.bundle: SerializedFile v22 little-endian dentro del contenedor")
+                check(wrapped.objects.count == 23 && wrapped.totalObjectBytes == 376_169,
+                      "real_v22.bundle: 23 objetos / 376169 B")
+            } else {
+                check(false, "real_v22.bundle: falta la fixture combinada")
+            }
         } catch {
             check(false, "archivos reales: \(error.localizedDescription)")
         }
