@@ -178,11 +178,10 @@ def build_serialized():
     meta += struct.pack(">i", len(types))
     for class_id, tree in types:
         meta += struct.pack(">i", class_id)
-        meta += b"\x00"
-        if class_id == 114:
-            meta += b"\x00" * 16
+        meta += b"\x00"                    # is stripped
+        meta += struct.pack(">h", -1)      # scriptTypeIndex (versión >= 17)
         meta += hashlib.sha1(b"jvzx").digest()[:16]
-        meta += write_typetree(tree)
+        meta += write_typetree(tree, len(meta))
 
     bodies = [(1, 0, body_text), (2, 1, body_transform), (4, 2, body_go)]
     meta += struct.pack(">i", len(bodies))

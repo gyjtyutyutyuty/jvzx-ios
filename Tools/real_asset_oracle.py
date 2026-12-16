@@ -92,14 +92,10 @@ def read_header(data):
 
 def read_typetree(reader):
     nodes = []
-    level = 0
-    string_buffer_size = reader.i32()
     node_count = reader.i32()
+    string_buffer_size = reader.i32()
     if node_count < 0 or node_count > 100000:
         raise ValueError("type tree con %d nodos" % node_count)
-    node_size = reader.u8()
-    if node_size < 24 or node_size > 32:
-        raise ValueError("nodo de type tree de %d bytes" % node_size)
     for _ in range(node_count):
         node = {}
         node["version"] = reader.u16()
@@ -120,11 +116,6 @@ def read_typetree(reader):
         for node in nodes:
             node["type"] = read_string(strings, node["type_str_offset"])
             node["name"] = read_string(strings, node["name_str_offset"])
-        # El nivel 0 cierra el arbol; el nombre del tipo es el del nodo raiz.
-        level = 0
-        for node in nodes:
-            if node["level"] == 0 and level == 0:
-                level = 1
     return nodes
 
 

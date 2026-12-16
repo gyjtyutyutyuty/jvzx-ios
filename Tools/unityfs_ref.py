@@ -457,7 +457,7 @@ def read_typetree(r: Reader) -> TTNode:
     return root
 
 
-def write_typetree(root: TTNode) -> bytes:
+def write_typetree(root: TTNode, start: int = 0) -> bytes:
     flat = []
 
     def walk(n, level):
@@ -479,6 +479,10 @@ def write_typetree(root: TTNode) -> bytes:
     for n, level in flat:
         body += struct.pack(">HBBIIIii", 1, level, n.flags, sid(n.type), sid(n.name),
                             n.byte_size, 0, n.meta)
+    # Unity alinea el flujo de metadata a 4 bytes DESPUES del buffer de
+    # cadenas; el relleno depende de la posicion absoluta, no del arbol.
+    pad = (4 - ((start + 8 + len(body) + len(strs)) % 4)) % 4
+    strs += b"\x00" * pad
     out = bytearray()
     out += struct.pack(">ii", len(flat), len(strs))
     out += body + bytes(strs)

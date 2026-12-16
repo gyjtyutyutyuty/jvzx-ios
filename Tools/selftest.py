@@ -65,9 +65,9 @@ def read_serialized(data: bytes, little=False) -> SerializedFile:
         t.class_id = r.i32()
         if f.version >= 16:
             r.u8()  # is stripped
-        if f.version < 17:
-            r.read(2)
-        if t.class_id == 114:
+        if f.version >= 17:
+            r.read(2)  # scriptTypeIndex
+        elif f.version >= 15 and t.class_id == 114:
             r.read(16)  # script id
         r.read(16)  # old type hash
         if has_tree:
@@ -184,8 +184,9 @@ def build_fixture():
     for class_id, tree in ((49, text_tree), (1, comp_tree)):
         m += struct.pack(">i", class_id)
         m += b"\x00"                 # is stripped
+        m += struct.pack(">h", -1)   # scriptTypeIndex
         m += hashlib.sha1(b"x").digest()[:16]  # old type hash (16 bytes)
-        m += write_typetree(tree)
+        m += write_typetree(tree, len(m))
     m += struct.pack(">i", 2)        # object count
     entries_start = len(m)
     body = bytearray()
