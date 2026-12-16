@@ -141,7 +141,7 @@ enum TypeTreeReader {
         var raws: [RawNode] = []
         raws.reserveCapacity(nodeCount)
         for _ in 0..<nodeCount {
-            _ = try reader.u16()          // versión del nodo
+            let nodeVersion = Int(try reader.u16())
             let level = Int(try reader.u8())
             let typeFlags = try reader.u8()
             let typeOffset = try reader.u32()
@@ -149,11 +149,15 @@ enum TypeTreeReader {
             let byteSize = Int(try reader.i32())
             _ = try reader.i32()          // índice
             let metaFlag = Int(try reader.i32())
+            if nodeVersion >= 19 {
+                _ = try reader.u64()      // hash del tipo referenciado
+            }
             raws.append(RawNode(level: level, typeFlags: typeFlags, typeOffset: typeOffset,
                                 nameOffset: nameOffset, byteSize: byteSize, metaFlag: metaFlag))
         }
 
         let stringBuffer = try reader.read(stringBufferSize)
+        reader.align(4)
 
         func string(at offset: UInt32) -> String {
             let start = Int(offset & 0x7FFF_FFFF)

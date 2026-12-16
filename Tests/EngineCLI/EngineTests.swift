@@ -37,6 +37,7 @@ struct EngineTests {
         hashTests()
         lzmaTests()
         await bundleTests()
+        realFileTests()
 
         print("")
         print("RESULTADO: \(checks - failures)/\(checks) comprobaciones correctas")
@@ -320,6 +321,82 @@ struct EngineTests {
             }
         } catch {
             check(false, "reapertura del bundle editado: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: Archivos Unity reales
+
+    /// Los bundles sintéticos no demuestran que el motor lea lo que Unity
+    /// escribe de verdad. Estas fixtures se copiaron de un juego Unity
+    /// 2022.3.22f1 (SerializedFile v22, metadata little-endian) y sus valores
+    /// esperados salen de Tools/real_asset_oracle.py, un lector independiente.
+    static func realFileTests() {
+        print("\n[4] SerializedFile reales (v22)")
+
+        let roots = [ProcessInfo.processInfo.environment["JVZX_REAL_DIR"],
+                     "Tests/Fixtures/real",
+                     workDirectory.appendingPathComponent("real").path].compactMap { $0 }
+        guard let root = roots.map({ URL(fileURLWithPath: $0) })
+                .first(where: { FileManager.default.fileExists(atPath: $0.appendingPathComponent("sharedassets0.assets").path) }) else {
+            check(false, "faltan las fixtures reales (Tests/Fixtures/real)")
+            return
+        }
+
+        let sharedURL = root.appendingPathComponent("sharedassets0.assets")
+        let managersURL = root.appendingPathComponent("globalgamemanagers.assets")
+
+        do {
+            let document = try AssetDocument.load(url: sharedURL, progress: { _ in })
+            check(document.bundle.isBareSerializedFile, "sharedassets0: se reconoce como SerializedFile suelto")
+            check(document.files.first?.version == 22, "sharedassets0: versión 22")
+            check(document.files.first?.unityVersion == "2022.3.22f1",
+                  "sharedassets0: Unity 2022.3.22f1")
+            check(document.files.first?.littleEndian == true,
+                  "sharedassets0: metadata little-endian")
+            check(document.objects.count == 23, "sharedassets0: 23 objetos (leídos \(document.objects.count))")
+            check(document.totalObjectBytes == 376_169,
+                  "sharedassets0: 376169 B de objetos (leídos \(document.totalObjectBytes))")
+            let classes = Set(document.objects.map { $0.classID })
+            check(classes == Set([150, 21, 43, 48, 90]),
+                  "sharedassets0: tipos 150/21/43/48/90 (\(classes.sorted()))")
+            check(document.objects.prefix(4).map { $0.byteSize } == [49, 908, 908, 268],
+                  "sharedassets0: tamaños de los primeros objetos")
+
+            // Ida y vuelta sin ediciones.
+            let directory = outputDirectory.appendingPathComponent("real")
+            let report = try BundleExporter.export(document: document, compression: nil,
+                                                   to: directory, fileName: "sharedassets0.assets")
+            check(report.verification.ok, "sharedassets0: la exportación se verifica (\(report.verification.issues.first ?? "sin problemas"))")
+            check(report.exportedSize == report.originalSize,
+                  "sharedassets0: mismo tamaño tras reexportar (\(report.exportedSize) B)")
+
+            let reopened = try AssetDocument.load(url: report.url, progress: { _ in })
+            check(reopened.objects.count == 23, "sharedassets0: sigue teniendo 23 objetos al reabrir")
+
+            // Edición de un cuerpo conservando el tamaño: debe persistir.
+            guard let first = document.objects.first,
+                  let original = document.originalBody(for: first) else {
+                check(false, "sharedassets0: no se pudo leer el primer objeto")
+                return
+            }
+            var edited = original
+            for index in edited.indices { edited[index] = 0xAB }
+            document.setBody(edited, for: first)
+            let editedReport = try BundleExporter.export(document: document, compression: nil,
+                                                         to: directory, fileName: "sharedassets0-editado.assets")
+            check(editedReport.verification.ok,
+                  "sharedassets0: la edición se verifica (\(editedReport.verification.issues.first ?? "sin problemas"))")
+            let editedDocument = try AssetDocument.load(url: editedReport.url, progress: { _ in })
+            check(editedDocument.originalBody(for: first) == edited,
+                  "sharedassets0: el cuerpo editado persiste byte a byte")
+            check(editedDocument.objects.count == 23, "sharedassets0: la edición no pierde objetos")
+
+            let managers = try AssetDocument.load(url: managersURL, progress: { _ in })
+            check(managers.objects.count == 6, "globalgamemanagers: 6 objetos (leídos \(managers.objects.count))")
+            check(managers.totalObjectBytes == 1_297,
+                  "globalgamemanagers: 1297 B de objetos (leídos \(managers.totalObjectBytes))")
+        } catch {
+            check(false, "archivos reales: \(error.localizedDescription)")
         }
     }
 }

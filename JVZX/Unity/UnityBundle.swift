@@ -24,6 +24,9 @@ final class BundleNode {
 enum BundleHeaderVariant {
     case unityFS
     case legacy
+    /// Archivo suelto que es directamente un SerializedFile (.assets,
+    /// globalgamemanagers, level0...). No hay contenedor que reconstruir.
+    case serializedFile
 }
 
 final class UnityBundle {
@@ -44,6 +47,7 @@ final class UnityBundle {
     }
 
     var isLegacy: Bool { variant == .legacy }
+    var isBareSerializedFile: Bool { variant == .serializedFile }
 
     static let blockChunkSize = 0x20000
 
@@ -55,14 +59,31 @@ final class UnityBundle {
         }
         var reader = ByteReader(bytes)
         let signature = try reader.cString()
-        guard ["UnityFS", "UnityRaw", "UnityWeb", "UnityArchive"].contains(signature) else {
-            throw UnityError.invalidFormat("Firma '\(signature)' desconocida (se esperaba UnityFS/UnityRaw/UnityWeb)")
+        if ["UnityFS", "UnityRaw", "UnityWeb", "UnityArchive"].contains(signature) {
+            if signature == "UnityFS" {
+                return try readUnityFS(bytes: bytes, signature: signature, reader: &reader, progress: progress)
+            }
+            return try readLegacy(bytes: bytes, signature: signature, reader: &reader)
         }
-
-        if signature == "UnityFS" {
-            return try readUnityFS(bytes: bytes, signature: signature, reader: &reader, progress: progress)
+        // Sin firma de contenedor: puede ser un SerializedFile suelto, que es
+        // como Unity distribuye .assets, globalgamemanagers o level0.
+        if let probe = try? SerializedFile.read(bytes), !probe.unityVersion.isEmpty {
+            let bundle = UnityBundle()
+            bundle.signature = "SerializedFile"
+            bundle.variant = .serializedFile
+            bundle.unityVersion = probe.unityVersion
+            bundle.unityRevision = probe.unityVersion
+            bundle.version = probe.version
+            bundle.fileSize = bytes.count
+            let node = BundleNode()
+            node.path = "mainData"
+            node.offset = 0
+            node.size = bytes.count
+            node.data = bytes
+            bundle.nodes = [node]
+            return bundle
         }
-        return try readLegacy(bytes: bytes, signature: signature, reader: &reader)
+        throw UnityError.invalidFormat("Firma '\(signature)' desconocida (se esperaba UnityFS/UnityRaw/UnityWeb o un SerializedFile)")
     }
 
     private static func readUnityFS(bytes: [UInt8], signature: String,

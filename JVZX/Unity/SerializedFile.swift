@@ -57,35 +57,39 @@ final class SerializedFile {
         file.raw = bytes
         var reader = ByteReader(bytes, offset: 0, littleEndian: false)
 
+        // La cabecera siempre va en big-endian. En v22+ los cuatro campos
+        // clásicos siguen ahí (cero salvo la versión) y detrás vienen los
+        // campos de 64 bits que realmente se usan.
         file.metadataSize = Int(try reader.u32())
         _ = try reader.u32()                       // tamaño de archivo (clásico)
         file.version = Int(try reader.u32())
         file.dataOffset = Int(try reader.u32())
         file.metadataStart = 16
 
+        guard file.version >= 5, file.version <= 32 else {
+            throw UnityError.invalidFormat("SerializedFile con versión \(file.version)")
+        }
+
         if file.version >= 22 {
-            let metadataSize = Int(try reader.u32())
-            let fileSize = try reader.i64()
-            let dataOffset = Int(try reader.i64())
-            file.reservedHeaderValue = try reader.i64()
-            file.endianByte = try reader.u8()
-            try reader.skip(3)
-            file.metadataSize = metadataSize
-            file.dataOffset = dataOffset
+            file.metadataSize = Int(try reader.u64())
+            _ = try reader.u64()                   // tamaño total de archivo
+            file.dataOffset = Int(try reader.u64())
+            file.reservedHeaderValue = Int64(bitPattern: try reader.u64())
+            // 0 = metadata little-endian, 1 = big-endian.
+            file.endianByte = file.reservedHeaderValue == 0 ? 0 : 1
             file.metadataStart = 48
-            _ = fileSize
         }
 
         file.littleEndian = file.version >= 22 ? (file.endianByte == 0) : false
 
-        guard file.metadataSize > 0, file.metadataStart + file.metadataSize <= bytes.count else {
+        guard file.metadataSize > 0,
+              file.metadataStart + file.metadataSize <= bytes.count else {
             throw UnityError.invalidFormat("SerializedFile con metadata de \(file.metadataSize) bytes")
         }
         file.metadata = Array(bytes[file.metadataStart..<(file.metadataStart + file.metadataSize)])
 
         var meta = ByteReader(file.metadata, offset: 0, littleEndian: file.littleEndian)
         file.unityVersion = try meta.cString()
-        meta.align(4)
         file.targetPlatform = Int(try meta.i32())
         let hasTypeTree = try meta.u8() != 0
         let typeCount = Int(try meta.i32())
@@ -97,9 +101,12 @@ final class SerializedFile {
             let type = SerializedTypeRef()
             type.classID = Int(try meta.i32())
             if file.version >= 16 { type.isStripped = try meta.u8() != 0 }
-            if file.version < 17 { try meta.skip(2) }
-            if type.classID == 114 { try meta.skip(16) }   // MonoBehaviour: script id
-            try meta.skip(16)                                // hash del tipo
+            if file.version >= 17 {
+                _ = try meta.i16()                 // scriptTypeIndex
+            } else if file.version >= 15, type.classID == 114 {
+                try meta.skip(16)                  // script id del MonoBehaviour
+            }
+            try meta.skip(16)                      // hash del tipo
             if hasTypeTree {
                 type.tree = try TypeTreeReader.read(&meta)
                 type.signature = TypeTreeReader.signature(of: type.tree!)
@@ -116,7 +123,11 @@ final class SerializedFile {
             let entry = SerializedObjectEntry()
             entry.pathID = try meta.i64()
             entry.entryOffset = file.metadataStart + meta.offset
-            entry.byteStart = Int(try meta.u32())
+            if file.version >= 22 {
+                entry.byteStart = Int(try meta.i64())
+            } else {
+                entry.byteStart = Int(try meta.u32())
+            }
             entry.byteSize = Int(try meta.u32())
             entry.typeID = Int(try meta.i32())
             file.objects.append(entry)
@@ -147,11 +158,16 @@ final class SerializedFile {
             let newStart = body.count
             body.append(contentsOf: data)
             let relative = entry.entryOffset - metadataStart
-            guard relative >= 0, relative + 8 <= meta.count else {
+            let startWidth = version >= 22 ? 8 : 4
+            guard relative >= 0, relative + startWidth + 4 <= meta.count else {
                 throw UnityError.invalidFormat("Entrada de objeto fuera de la metadata")
             }
-            writeU32(&meta, at: relative, value: UInt32(newStart))
-            writeU32(&meta, at: relative + 4, value: UInt32(data.count))
+            if version >= 22 {
+                writeU64(&meta, at: relative, value: UInt64(newStart))
+            } else {
+                writeU32(&meta, at: relative, value: UInt32(newStart))
+            }
+            writeU32(&meta, at: relative + startWidth, value: UInt32(data.count))
         }
 
         let newDataOffset = alignUp(metadataStart + meta.count, 16)
@@ -161,19 +177,20 @@ final class SerializedFile {
         var output = [UInt8]()
         output.reserveCapacity(totalSize)
         var header = ByteWriter(littleEndian: false)
-        header.u32(UInt32(meta.count))
-        header.u32(UInt32(truncatingIfNeeded: totalSize))
+        header.u32(0)                     // metadata (clásico, sin usar en v22+)
+        header.u32(0)                     // tamaño (clásico)
         header.u32(UInt32(version))
-        header.u32(UInt32(newDataOffset))
+        header.u32(0)                     // offset de datos (clásico)
         if version >= 22 {
+            header.u64(UInt64(meta.count))
+            header.u64(UInt64(totalSize))
+            header.u64(UInt64(newDataOffset))
+            header.u64(UInt64(bitPattern: reservedHeaderValue))
+        } else {
             header.u32(UInt32(meta.count))
-            header.i64(Int64(totalSize))
-            header.i64(Int64(newDataOffset))
-            header.i64(reservedHeaderValue)
-            header.u8(endianByte)
-            header.u8(0)
-            header.u8(0)
-            header.u8(0)
+            header.u32(UInt32(truncatingIfNeeded: totalSize))
+            header.u32(UInt32(version))
+            header.u32(UInt32(newDataOffset))
         }
         output.append(contentsOf: header.bytes)
         let headerPadding = metadataStart - header.bytes.count
@@ -193,6 +210,20 @@ final class SerializedFile {
     private func writeU32(_ buffer: inout [UInt8], at index: Int, value: UInt32) {
         guard index + 4 <= buffer.count else { return }
         let bytes: [UInt8] = [
+            UInt8((value >> 24) & 0xFF), UInt8((value >> 16) & 0xFF),
+            UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)
+        ]
+        let ordered: [UInt8] = littleEndian ? Array(bytes.reversed()) : bytes
+        for (offset, byte) in ordered.enumerated() {
+            buffer[index + offset] = byte
+        }
+    }
+
+    private func writeU64(_ buffer: inout [UInt8], at index: Int, value: UInt64) {
+        guard index + 8 <= buffer.count else { return }
+        let bytes: [UInt8] = [
+            UInt8((value >> 56) & 0xFF), UInt8((value >> 48) & 0xFF),
+            UInt8((value >> 40) & 0xFF), UInt8((value >> 32) & 0xFF),
             UInt8((value >> 24) & 0xFF), UInt8((value >> 16) & 0xFF),
             UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)
         ]

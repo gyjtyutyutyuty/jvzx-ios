@@ -89,6 +89,14 @@ enum BundleExporter {
                          + "para poder aplicar los modos de compresión.")
         }
 
+        if document.bundle.isBareSerializedFile {
+            notes.append("El archivo es un SerializedFile suelto (.assets): se exporta reconstruido, "
+                         + "sin contenedor UnityFS añadido.")
+            let bytes = newNodes.first?.data ?? []
+            return Prepared(bytes: bytes, nodeSizes: nodeSizes, expectedBodies: expected,
+                            convertedFromLegacy: false, notes: notes)
+        }
+
         let effective = compression ?? document.bundle.compression
         if compression == nil {
             notes.append("Se conserva la compresión original del contenedor "

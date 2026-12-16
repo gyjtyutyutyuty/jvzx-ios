@@ -85,6 +85,7 @@ struct ByteReader {
     mutating func u16() throws -> UInt16 { try integer(UInt16.self) }
     mutating func u32() throws -> UInt32 { try integer(UInt32.self) }
     mutating func u64() throws -> UInt64 { try integer(UInt64.self) }
+    mutating func i16() throws -> Int16 { Int16(bitPattern: try integer(UInt16.self)) }
     mutating func i32() throws -> Int32 { Int32(bitPattern: try integer(UInt32.self)) }
     mutating func i64() throws -> Int64 { Int64(bitPattern: try integer(UInt64.self)) }
     mutating func f32() throws -> Float { Float(bitPattern: try integer(UInt32.self)) }
