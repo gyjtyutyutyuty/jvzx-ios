@@ -117,7 +117,11 @@ struct ExportView: View {
     }
 
     private var fileName: String {
-        "\(baseName)_\(choice.fileSuffix).bundle"
+        // Se conserva la extensión original: un .assets exportado sigue siendo
+        // .assets y un bundle sin extensión recibe .bundle.
+        let ext = document.url.pathExtension
+        let suffix = ext.isEmpty ? "bundle" : ext
+        return "\(baseName)_\(choice.fileSuffix).\(suffix)"
     }
 
     var body: some View {

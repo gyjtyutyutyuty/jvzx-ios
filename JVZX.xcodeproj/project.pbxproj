@@ -30,6 +30,7 @@
 		F224FB56243DE6074087E4CC /* TypeTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E3271EDB98B0612341742B /* TypeTree.swift */; };
 		92F89EADFD787624883E3629 /* TypeTreeCoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 853EB8A684DBD977EE158D81 /* TypeTreeCoding.swift */; };
 		D4F1AEA2EB7F05A0456AE80E /* UnityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662A1DF12D29196C14A507B2 /* UnityBundle.swift */; };
+		8D2B3C4D5E6F708192A3B4C5 /* JSONViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1A2B3C4D5E6F708192A3B4 /* JSONViewer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,6 +57,7 @@
 		56E3271EDB98B0612341742B /* TypeTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeTree.swift; sourceTree = "<group>"; };
 		853EB8A684DBD977EE158D81 /* TypeTreeCoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeTreeCoding.swift; sourceTree = "<group>"; };
 		662A1DF12D29196C14A507B2 /* UnityBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnityBundle.swift; sourceTree = "<group>"; };
+		7C1A2B3C4D5E6F708192A3B4 /* JSONViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONViewer.swift; sourceTree = "<group>"; };
 		A97C29AD63741CF438998CE6 /* JVZX.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JVZX.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D815DD2BB41FEA1DA45DC65 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -131,6 +133,7 @@
 				0CE5F7CA794814CF1CBFF44A /* ObjectInspectorView.swift */,
 				AC0357E42E4F42AF460D147F /* PropertyTreeView.swift */,
 				3E02A8448B21EA58E843F9D9 /* Theme.swift */,
+				7C1A2B3C4D5E6F708192A3B4 /* JSONViewer.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -242,6 +245,7 @@
 				F224FB56243DE6074087E4CC /* TypeTree.swift in Sources */,
 				92F89EADFD787624883E3629 /* TypeTreeCoding.swift in Sources */,
 				D4F1AEA2EB7F05A0456AE80E /* UnityBundle.swift in Sources */,
+				8D2B3C4D5E6F708192A3B4C5 /* JSONViewer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

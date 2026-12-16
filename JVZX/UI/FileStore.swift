@@ -7,6 +7,13 @@ struct LibraryEntry: Identifiable, Hashable {
     let size: Int
     let modified: Date
 
+    /// Los volcados JSON/TXT se abren con el visor genérico; el resto se trata
+    /// como contenedor de Unity (UnityFS, UnityRaw o SerializedFile suelto).
+    var isJSONDump: Bool {
+        let ext = id.pathExtension.lowercased()
+        return ext == "json" || ext == "txt"
+    }
+
     var sizeLabel: String {
         ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
     }

@@ -51,7 +51,7 @@ struct LibraryView: View {
             .screenBackground()
             .navigationTitle("JVZ X")
             .navigationDestination(for: LibraryEntry.self) { entry in
-                BundleScreen(entry: entry)
+                EntryScreen(entry: entry)
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -87,8 +87,8 @@ struct LibraryView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Theme.neonSoft)
                     .frame(width: 42, height: 42)
-                Image(systemName: "cube.transparent")
-                    .foregroundColor(Theme.neon)
+                Image(systemName: entry.isJSONDump ? "curlybraces" : "cube.transparent")
+                    .foregroundColor(entry.isJSONDump ? Theme.warning : Theme.neon)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.name)
@@ -109,6 +109,18 @@ struct LibraryView: View {
 }
 
 // MARK: - Carga de un bundle
+
+struct EntryScreen: View {
+    let entry: LibraryEntry
+
+    var body: some View {
+        if entry.isJSONDump {
+            JSONViewerScreen(entry: entry)
+        } else {
+            BundleScreen(entry: entry)
+        }
+    }
+}
 
 @MainActor
 final class BundleLoader: ObservableObject {
