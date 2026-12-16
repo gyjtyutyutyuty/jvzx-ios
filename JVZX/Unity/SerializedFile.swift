@@ -177,11 +177,12 @@ final class SerializedFile {
         var output = [UInt8]()
         output.reserveCapacity(totalSize)
         var header = ByteWriter(littleEndian: false)
-        header.u32(0)                     // metadata (clásico, sin usar en v22+)
-        header.u32(0)                     // tamaño (clásico)
-        header.u32(UInt32(version))
-        header.u32(0)                     // offset de datos (clásico)
         if version >= 22 {
+            // Los cuatro campos clásicos quedan a cero; los reales van detrás.
+            header.u32(0)
+            header.u32(0)
+            header.u32(UInt32(version))
+            header.u32(0)
             header.u64(UInt64(meta.count))
             header.u64(UInt64(totalSize))
             header.u64(UInt64(newDataOffset))
